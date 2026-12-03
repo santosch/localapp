@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — 2026-12-03
+
+- **`@santosch/localapp/browser`**, for the app's pages in a bundle: `openLinksInBrowser()` (returns
+  the function that stops it, for a React effect, say) and `openInBrowser(url)`. A bundled app no
+  longer has to add `links.js` as a script element itself. `links.js` is the same code: the server
+  serves the module's function as the script.
+
 ## 0.10.0 — 2026-12-03
 
 - **Links to other sites open in the default browser.** An app window of Chrome opened them as

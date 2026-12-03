@@ -194,8 +194,24 @@ itself.)
 
 The app's window is an app window of Chrome (or Edge, Chromium, Brave). Left to itself it opens a
 link's new window as a tab of that browser — Chrome, even when your default browser is Firefox —
-and a plain click on a link takes the app's window itself away to the other site. Load the script
-localapp serves, and links to other sites open in the default browser instead:
+and a plain click on a link takes the app's window itself away to the other site. With localapp,
+links to other sites open in the default browser instead. In a bundled app (Vite, webpack, …),
+import it:
+
+```js
+import { openLinksInBrowser } from "@santosch/localapp/browser";
+
+const stop = openLinksInBrowser(); // the function that stops it
+```
+
+In React, next to whatever else only runs when the app is on its server (and not, say, in Vite's
+dev server):
+
+```js
+useEffect(() => (onServer ? openLinksInBrowser() : undefined), [onServer]);
+```
+
+Without a bundler, load the same as a script the server serves:
 
 ```html
 <script src="/__localapp/links.js"></script>
@@ -205,13 +221,18 @@ It takes clicks, Ctrl/Cmd-clicks and middle clicks on `http` and `https` links t
 (links of the app itself, downloads and other schemes stay as they are) and has the server open
 them, the way the system opens links: `open` on macOS, `xdg-open` on Linux, Windows' own URL
 handler on Windows and from WSL. If the server can't, the link opens as it would have. For a link
-your own script opens:
+your own script opens, `openInBrowser(url)` from `@santosch/localapp/browser` — or, with the
+script, `localapp.openInBrowser(url)`:
 
 ```js
-localapp.openInBrowser("https://github.com/santosch/localapp");
+import { openInBrowser } from "@santosch/localapp/browser";
+
+openInBrowser("https://github.com/santosch/localapp");
 ```
 
-(`window.open` is left as it is: a sign-in popup needs the window it gets back.)
+(`window.open` is left as it is: a sign-in popup needs the window it gets back. And the browser's
+own context menu — right click, "Open link in new tab" — stays the browser's: a page isn't told
+about it.)
 
 ## Security
 
@@ -251,6 +272,13 @@ app) can then use the server without a key — which a daemon that other tools t
 | `status()` | `{ pid, port, url }` of the running server, or `null`. |
 | `install({ remove? })` | Adds the app to the menu (or removes it); what it wrote. |
 | `fetch(path, init?)` | A request to the running server with its key (starts it if needed) — for your CLI. |
+
+For the app's pages, in the browser, `@santosch/localapp/browser` (no Node in it):
+
+| | |
+|---|---|
+| `openLinksInBrowser()` | Links to other sites open in the default browser (see [Links](#links-to-other-sites)); returns the function that stops it. |
+| `openInBrowser(url)` | Opens one link in the default browser, through the server; else as a new window. |
 
 ## Platforms
 

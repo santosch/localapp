@@ -1,4 +1,5 @@
-import { ROUTES } from "./client.ts";
+import { linkOpener } from "./browser.ts";
+import { ROUTES } from "./routes.ts";
 
 /**
  * Links to other sites, from the app's window to the default browser. The window is a Chromium app
@@ -20,38 +21,13 @@ export function webLink(body: string): string | null {
 }
 
 /**
- * What a window loads to open links to other sites in the default browser: clicks, Ctrl/Cmd-clicks
- * and middle clicks on them. If the server can't open one, it opens as it would have (a new window).
- * `localapp.openInBrowser(url)` does the same for a link the app's own script opens.
+ * What a window loads to open links to other sites in the default browser, without a bundler: the
+ * browser module's code (`linkOpener`, its own source), started, with `localapp.openInBrowser(url)`
+ * for links the app's own script opens.
  */
 export const LINKS_JS = `(() => {
-  const openInBrowser = (url) =>
-    fetch(${JSON.stringify(ROUTES.open)}, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url: String(url) }),
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-      })
-      .catch(() => void window.open(url, "_blank", "noopener"));
-  const onClick = (event) => {
-    // A handler of the app's took it already; a right click isn't one to follow.
-    if (event.defaultPrevented || event.button > 1) return;
-    const link = event.target instanceof Element ? event.target.closest("a[href], area[href]") : null;
-    if (!link || link.hasAttribute("download")) return;
-    let url;
-    try {
-      url = new URL(link.getAttribute("href"), document.baseURI);
-    } catch {
-      return;
-    }
-    if (url.origin === location.origin || (url.protocol !== "http:" && url.protocol !== "https:")) return;
-    event.preventDefault();
-    openInBrowser(url.href);
-  };
-  document.addEventListener("click", onClick);
-  document.addEventListener("auxclick", onClick);
+  const { openInBrowser, openLinksInBrowser } = (${linkOpener.toString()})(${JSON.stringify(ROUTES.open)});
+  openLinksInBrowser();
   window.localapp = Object.assign(window.localapp ?? {}, { openInBrowser });
 })();
 `;

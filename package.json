@@ -1,6 +1,6 @@
 {
   "name": "@santosch/localapp",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Run a Node web app as a local app: a background server started once, an app window in the browser you have, and an entry in the Start menu — no Electron.",
   "keywords": [
     "local",
@@ -28,6 +28,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     }
   },
   "main": "./dist/index.js",

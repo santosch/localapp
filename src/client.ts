@@ -1,15 +1,8 @@
 import type { ServerRecord } from "./record.ts";
 
-/** localapp's own routes, beside the app's. */
-export const ROUTES = {
-  ping: "/__localapp/ping",
-  launch: "/__localapp/launch",
-  enter: "/__localapp/enter",
-  stop: "/__localapp/stop",
-  keepAlive: "/__localapp/keepalive.js",
-  links: "/__localapp/links.js",
-  open: "/__localapp/open",
-} as const;
+import { ROUTES } from "./routes.ts";
+
+export { ROUTES };
 
 /** The cookie the key travels in: by port too, since cookies don't tell ports (or apps) apart. */
 export const cookieName = (name: string, port: number) => `localapp-${name.replace(/[^\w-]/g, "_")}-${port}`;
