@@ -7,6 +7,8 @@ export const ROUTES = {
   enter: "/__localapp/enter",
   stop: "/__localapp/stop",
   keepAlive: "/__localapp/keepalive.js",
+  links: "/__localapp/links.js",
+  open: "/__localapp/open",
 } as const;
 
 /** The cookie the key travels in: by port too, since cookies don't tell ports (or apps) apart. */

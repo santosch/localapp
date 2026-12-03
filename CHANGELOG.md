@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 — 2026-12-03
+
+- **Links to other sites open in the default browser.** An app window of Chrome opened them as
+  tabs of Chrome, whatever the default browser, and a plain click took the app's window away. A
+  page that loads `/__localapp/links.js` hands them to the server, which opens them as the system
+  does (`POST /__localapp/open`: `http` and `https` links only, behind the key and Origin checks).
+  `localapp.openInBrowser(url)` does the same for links the app's script opens.
+- On Windows and WSL, a tab of the default browser (when there's no Chromium browser for an app
+  window) is opened by Windows' URL handler (`rundll32 url.dll,FileProtocolHandler`) instead of
+  `explorer.exe`, which reads commas in a link as separators.
+
 ## 0.9.2 — 2026-11-24
 
 - A server stops when idle only after that long of its own running: idle time is counted in ticks

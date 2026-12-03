@@ -22,10 +22,13 @@ const page = `<!doctype html>
     <link rel="icon" href="/icon.svg" />
     <!-- Keeps the server running while this window is open (it stops when idle). -->
     <script src="/__localapp/keepalive.js"></script>
+    <!-- Opens links to other sites in the default browser, not in this window's own browser. -->
+    <script src="/__localapp/links.js"></script>
     <style>
       body { font: 16px system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0;
              background: #0f172a; color: #e2e8f0; }
       main { text-align: center; }
+      a { color: #5eead4; }
       button { font: inherit; padding: 0.6em 1.4em; border-radius: 8px; border: 0; background: #14b8a6; color: #04201d; cursor: pointer; }
     </style>
   </head>
@@ -35,6 +38,7 @@ const page = `<!doctype html>
       <p>This window talks to a server on your machine that started in the background.</p>
       <p><button id="hello">Say hello</button></p>
       <p id="answer"></p>
+      <p><a href="https://github.com/santosch/localapp" target="_blank">localapp on GitHub</a> opens in your default browser.</p>
     </main>
     <script>
       document.getElementById("hello").onclick = async () => {

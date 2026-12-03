@@ -16,6 +16,7 @@ import {
 } from "./launcher.ts";
 import type { ServerRecord } from "./record.ts";
 import { serve, type UpgradeListener } from "./server.ts";
+import { openInBrowser } from "./window.ts";
 
 export type { Host } from "./host.ts";
 export type { Installed } from "./install.ts";
@@ -144,6 +145,7 @@ export function defineApp(config: AppConfig): LocalApp {
         port: options.port ?? config.port ?? defaultPort(name),
         portGiven: options.port !== undefined,
         background: options.background ?? false,
+        openLink: (url) => openInBrowser(url, host),
         log: (line) => console.error(line),
       }),
     stop: () => stopApp(launcher),

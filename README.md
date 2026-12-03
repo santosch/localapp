@@ -40,7 +40,7 @@ between, with what's already there:
   it. Two launches at once start one server, not two.
 - **A window of its own.** Chrome, Edge, Chromium or Brave in app mode (`--app`): no tabs, no
   address bar, its own taskbar entry. Without one, a tab of the default browser. On WSL, the
-  Windows browser.
+  Windows browser. Links to other sites open in your default browser, not in the app's.
 - **In the menu.** `install` adds the app to the Windows Start menu (also from WSL), the Linux
   app menu or `~/Applications` on macOS — with its icon, and on Windows without a console window.
 - **Stops when idle — or keeps going.** By default the server stops after 30 minutes nobody used
@@ -70,7 +70,11 @@ import { defineApp } from "@santosch/localapp";
 import express from "express";
 
 const web = express();
-web.get("/", (req, res) => res.send(`<script src="/__localapp/keepalive.js"></script><h1>Hello!</h1>`));
+web.get("/", (req, res) =>
+  res.send(`<script src="/__localapp/keepalive.js"></script>
+<script src="/__localapp/links.js"></script>
+<h1>Hello!</h1> <a href="https://expressjs.com">Express</a> opens in the default browser.`)
+);
 
 const app = defineApp({
   name: "hello",
@@ -186,6 +190,29 @@ signal.
 A daemon that should keep running sets `idle: false`. (`serve` in the foreground never stops by
 itself.)
 
+## Links to other sites
+
+The app's window is an app window of Chrome (or Edge, Chromium, Brave). Left to itself it opens a
+link's new window as a tab of that browser — Chrome, even when your default browser is Firefox —
+and a plain click on a link takes the app's window itself away to the other site. Load the script
+localapp serves, and links to other sites open in the default browser instead:
+
+```html
+<script src="/__localapp/links.js"></script>
+```
+
+It takes clicks, Ctrl/Cmd-clicks and middle clicks on `http` and `https` links to other sites
+(links of the app itself, downloads and other schemes stay as they are) and has the server open
+them, the way the system opens links: `open` on macOS, `xdg-open` on Linux, Windows' own URL
+handler on Windows and from WSL. If the server can't, the link opens as it would have. For a link
+your own script opens:
+
+```js
+localapp.openInBrowser("https://github.com/santosch/localapp");
+```
+
+(`window.open` is left as it is: a sign-in popup needs the window it gets back.)
+
 ## Security
 
 Your app runs on your machine, but other things do too — and every web page in your browser can
@@ -200,6 +227,8 @@ send requests to `localhost`. localapp's defaults:
   the key itself is never on a command line. Requests without it get a 401.
 - **Origin check:** requests that change things (anything but GET, HEAD and OPTIONS) and
   WebSocket upgrades are refused when they come from another page's origin.
+- **Links:** the server opens only `http` and `https` links in the browser (never a file, never a
+  program), and only for the app's own pages — the key and the Origin check hold there too.
 
 What it doesn't protect against: programs running as your user — they can read the record (and
 anything else of yours). Your app's own CLI commands can talk to its server with
@@ -228,8 +257,8 @@ app) can then use the server without a key — which a daemon that other tools t
 | Platform | Server, `open`, `stop` | App window | Menu entry | Tested |
 |---|---|---|---|---|
 | Linux | ✅ | Chrome, Chromium, Edge, Brave on `PATH`; else `xdg-open` | `~/.local/share/applications` + icon | ✅ CI, and by hand |
-| WSL 2 | ✅ | Windows' Chrome, Edge, Brave; else Explorer | Windows Start menu, hidden, with icon | ✅ by hand (Windows 11) |
-| Windows | ✅ | Chrome, Edge, Brave; else Explorer | Start menu, hidden, with icon | ⚠️ CI only, not by hand yet |
+| WSL 2 | ✅ | Windows' Chrome, Edge, Brave; else Windows' default browser | Windows Start menu, hidden, with icon | ✅ by hand (Windows 11) |
+| Windows | ✅ | Chrome, Edge, Brave; else the default browser | Start menu, hidden, with icon | ⚠️ CI only, not by hand yet |
 | macOS | ✅ | `open -na` Chrome, Edge, Chromium, Brave; else `open` | `~/Applications/<Title>.app` with `.icns` | ⚠️ CI only, not by hand yet |
 
 **Does it work on your machine — or not?** Please [open an issue](https://github.com/santosch/localapp/issues)

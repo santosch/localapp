@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stateDir } from "../src/host.ts";
-import { windowCommands } from "../src/window.ts";
+import { browserCommand, windowCommands } from "../src/window.ts";
 import { host } from "./helpers.ts";
 
 const URL = "http://127.0.0.1:4520/__localapp/enter?code=c";
@@ -14,11 +14,11 @@ describe("the app's window", () => {
     expect(windowCommands(URL, host())).toEqual([{ command: "xdg-open", args: [URL] }]);
   });
 
-  it("is Windows' Chrome or Edge on WSL, by their paths, then Explorer", () => {
+  it("is Windows' Chrome or Edge on WSL, by their paths, then Windows' default browser", () => {
     const edge = "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
     expect(windowCommands(URL, host({ wsl: true }, [edge, "/usr/bin/google-chrome"]))).toEqual([
       { command: edge, args: [`--app=${URL}`] },
-      { command: "/mnt/c/Windows/explorer.exe", args: [URL] },
+      { command: "/mnt/c/Windows/System32/rundll32.exe", args: ["url.dll,FileProtocolHandler", URL] },
     ]);
   });
 
@@ -37,7 +37,7 @@ describe("the app's window", () => {
     };
     expect(windowCommands(URL, host({ platform: "win32", env }, [chrome]))).toEqual([
       { command: chrome, args: [`--app=${URL}`] },
-      { command: "C:\\Windows\\explorer.exe", args: [URL] },
+      { command: "C:\\Windows\\System32\\rundll32.exe", args: ["url.dll,FileProtocolHandler", URL] },
     ]);
   });
 
@@ -52,6 +52,22 @@ describe("the app's window", () => {
     expect(windowCommands(URL, host({ env: { LOCALAPP_BROWSER: "/opt/vivaldi" } }))[0]).toEqual({
       command: "/opt/vivaldi",
       args: [`--app=${URL}`],
+    });
+  });
+});
+
+describe("a link in the default browser", () => {
+  const link = "https://example.com/a,b?x=1&y=2";
+  it("is opened by the platform's own handler, the link one argument", () => {
+    expect(browserCommand(link, host())).toEqual({ command: "xdg-open", args: [link] });
+    expect(browserCommand(link, host({ platform: "darwin" }))).toEqual({ command: "open", args: [link] });
+    expect(browserCommand(link, host({ wsl: true }))).toEqual({
+      command: "/mnt/c/Windows/System32/rundll32.exe",
+      args: ["url.dll,FileProtocolHandler", link],
+    });
+    expect(browserCommand(link, host({ platform: "win32", env: { SystemRoot: "D:\\Win" } }))).toEqual({
+      command: "D:\\Win\\System32\\rundll32.exe",
+      args: ["url.dll,FileProtocolHandler", link],
     });
   });
 });

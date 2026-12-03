@@ -41,7 +41,6 @@ export function windowCommands(url: string, host: Host): Command[] {
       )
     );
     commands.push(...installed.map((name) => ({ command: "open", args: ["-na", name, "--args", app] })));
-    commands.push({ command: "open", args: [url] });
   } else if (host.platform === "win32") {
     const roots = [host.env.ProgramFiles, host.env["ProgramFiles(x86)"], host.env.LOCALAPPDATA].filter(
       (root): root is string => Boolean(root)
@@ -53,7 +52,6 @@ export function windowCommands(url: string, host: Host): Command[] {
         .slice(0, 1)
     );
     commands.push(...found.map((command) => ({ command, args: [app] })));
-    commands.push({ command: win32.join(host.env.WINDIR ?? "C:\\Windows", "explorer.exe"), args: [url] });
   } else if (host.wsl) {
     // Installed for everyone, or for one user (Chrome and Brave can be, in their AppData\Local).
     const users = host
@@ -68,8 +66,6 @@ export function windowCommands(url: string, host: Host): Command[] {
         .slice(0, 1)
     );
     commands.push(...found.map((command) => ({ command, args: [app] })));
-    // By its full path: a menu entry starts with a PATH that has no Windows folders.
-    commands.push({ command: "/mnt/c/Windows/explorer.exe", args: [url] });
   } else {
     const path = (host.env.PATH ?? "").split(":").filter(Boolean);
     const found = LINUX.flatMap((name) =>
@@ -79,9 +75,26 @@ export function windowCommands(url: string, host: Host): Command[] {
         .slice(0, 1)
     );
     commands.push(...found.map((command) => ({ command, args: [app] })));
-    commands.push({ command: "xdg-open", args: [url] });
   }
+  commands.push(browserCommand(url, host));
   return commands;
+}
+
+/**
+ * How this host opens `url` in its default browser, as a tab: `open` on macOS, `xdg-open` on Linux,
+ * on Windows and WSL Windows' own URL handler — `rundll32`, not `explorer.exe`, which reads commas
+ * in its argument as separators. With no shell in between, the link stays one argument.
+ */
+export function browserCommand(url: string, host: Host): Command {
+  if (host.platform === "darwin") return { command: "open", args: [url] };
+  const handler = ["url.dll,FileProtocolHandler", url];
+  if (host.platform === "win32") {
+    const windows = host.env.SystemRoot ?? host.env.WINDIR ?? "C:\\Windows";
+    return { command: win32.join(windows, "System32", "rundll32.exe"), args: handler };
+  }
+  // By its full path: a menu entry starts with a PATH that has no Windows folders.
+  if (host.wsl) return { command: "/mnt/c/Windows/System32/rundll32.exe", args: handler };
+  return { command: "xdg-open", args: [url] };
 }
 
 /** How long a browser gets to fail (no display, a broken install) before it counts as started. */
@@ -100,11 +113,15 @@ function start({ command, args }: Command): Promise<boolean> {
       const settled = setTimeout(() => resolve(true), SETTLE_MS);
       child.once("exit", (code) => {
         clearTimeout(settled);
-        // explorer.exe answers 1 even when it opened the page.
-        resolve(code === 0 || /explorer\.exe$/i.test(command));
+        resolve(code === 0);
       });
     });
   });
+}
+
+/** Opens a link in the default browser (a link from an app window, which would open it in its own browser). */
+export function openInBrowser(url: string, host: Host): Promise<boolean> {
+  return start(browserCommand(url, host));
 }
 
 /** Opens `url` the best way this host allows: what opened it, or null if nothing could. */

@@ -5,6 +5,7 @@ import type { Duplex } from "node:stream";
 import { answers, cookieName, ROUTES } from "./client.ts";
 import { readRecord, removeRecord, writeRecord, type ServerRecord } from "./record.ts";
 import { idleCountdown } from "./idle.ts";
+import { LINKS_JS, webLink } from "./links.ts";
 
 /** A WebSocket (or other) upgrade, as `ws`'s `handleUpgrade` takes it. */
 export type UpgradeListener = (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
@@ -27,6 +28,8 @@ export interface ServeOptions {
   background: boolean;
   /** The port was asked for (`--port`): taken is an error, not a reason to pick another. */
   portGiven: boolean;
+  /** Opens a link in the default browser: whether it could (`/__localapp/open`, for `links.js`). */
+  openLink?: ((url: string) => Promise<boolean>) | undefined;
   log: (line: string) => void;
 }
 
@@ -77,6 +80,31 @@ const LAUNCH_CODE_MS = 60_000;
 /** What a window loads to keep a server that stops when idle running while it's open. */
 const KEEP_ALIVE_JS = `setInterval(() => fetch(${JSON.stringify(`${ROUTES.ping}?keepalive`)}, { cache: "no-store" }).catch(() => {}), 60000);\n`;
 
+/** A request's body as text — null past `limit` bytes (or if it breaks off). */
+function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
+  return new Promise((done) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= limit) chunks.push(chunk);
+    });
+    req.once("end", () => done(size <= limit ? Buffer.concat(chunks).toString("utf8") : null));
+    req.once("error", () => done(null));
+    // Broken off before its end (after it, `done` was called already).
+    req.once("close", () => done(null));
+  });
+}
+
+/** Asks the system to open a link from the window, and answers whether it could. */
+async function openLink(req: IncomingMessage, res: ServerResponse, open: (url: string) => Promise<boolean>) {
+  const body = await readBody(req, 16_384);
+  const link = body === null ? null : webLink(body);
+  if (!link) return reply(res, 400, "only http and https links open");
+  const opened = await open(link).catch(() => false);
+  reply(res, opened ? 202 : 502, JSON.stringify({ opened }), "application/json");
+}
+
 export interface Gate {
   request: RequestListener;
   allowUpgrade: (req: IncomingMessage) => boolean;
@@ -86,9 +114,9 @@ export interface Gate {
 /**
  * The gate in front of the app: only requests to this machine by name; with `auth`, only those
  * carrying the key (a cookie the window gets from a one-time launch code); changes only from the
- * app's own pages. localapp's routes (ping, launch codes, stop) are answered here. `onUse`: a
- * request that got in — what keeps the app from being idle (a status check's ping doesn't count,
- * a window's keep-alive ping does).
+ * app's own pages. localapp's routes (ping, scripts, launch codes, opening links, stop) are
+ * answered here. `onUse`: a request that got in — what keeps the app from being idle (a status
+ * check's ping doesn't count, a window's keep-alive ping does).
  */
 export function gate(opts: {
   name: string;
@@ -98,6 +126,8 @@ export function gate(opts: {
   handler: RequestListener;
   onUse?: () => void;
   onStop?: () => void;
+  /** Opens a link in the default browser; without it, `/__localapp/open` is the app's (a 404, likely). */
+  openLink?: ((url: string) => Promise<boolean>) | undefined;
 }): Gate {
   const codes = new Map<string, number>();
   const launchCode = () => {
@@ -153,6 +183,9 @@ export function gate(opts: {
     }
     opts.onUse?.();
     if (url.pathname === ROUTES.keepAlive) return reply(res, 200, KEEP_ALIVE_JS, "text/javascript");
+    if (url.pathname === ROUTES.links) return reply(res, 200, LINKS_JS, "text/javascript");
+    if (url.pathname === ROUTES.open && req.method === "POST" && opts.openLink)
+      return void openLink(req, res, opts.openLink);
     if (url.pathname === ROUTES.launch && req.method === "POST")
       return reply(res, 200, JSON.stringify({ code: launchCode() }), "application/json");
     if (url.pathname === ROUTES.stop && req.method === "POST") {
@@ -220,6 +253,7 @@ export async function serve(opts: ServeOptions): Promise<void> {
     handler: opts.handler,
     onUse: () => countdown.use(),
     onStop: () => stop(),
+    openLink: opts.openLink,
   });
   const server = createServer(request);
 

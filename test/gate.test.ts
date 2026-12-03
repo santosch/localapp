@@ -9,6 +9,8 @@ let port = 0;
 let launchCode: () => string;
 let uses = 0;
 let stops = 0;
+const opened: string[] = [];
+let canOpen = true;
 const KEY = "the-key";
 const base = () => `http://127.0.0.1:${port}`;
 const signedIn = () => ({ cookie: `${cookieName("hello", port)}=${KEY}` });
@@ -22,6 +24,10 @@ beforeAll(async () => {
     handler: (req, res) => res.end(`app: ${req.method} ${req.url}`),
     onUse: () => uses++,
     onStop: () => stops++,
+    openLink: async (url) => {
+      if (canOpen) opened.push(url);
+      return canOpen;
+    },
   });
   launchCode = g.launchCode;
   server = createServer(g.request);
@@ -81,6 +87,28 @@ describe("the gate in front of the app", () => {
       code: string;
     };
     expect(code).toMatch(/^[\w-]{20,}$/);
+  });
+
+  it("opens web links in the default browser, for the app's own pages only", async () => {
+    const open = (url: unknown, headers: Record<string, string> = signedIn()) =>
+      fetch(`${base()}${ROUTES.open}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ url }),
+      });
+    expect(await (await fetch(`${base()}${ROUTES.links}`, { headers: signedIn() })).text()).toContain("auxclick");
+    opened.length = 0;
+    expect((await open("https://github.com/santosch/localapp/issues?q=a,b&x=1")).status).toBe(202);
+    for (const bad of ["file:///etc/passwd", "javascript:alert(1)", "localhost:4520", 42, null])
+      expect((await open(bad)).status).toBe(400);
+    expect((await open(`https://example.com/${"x".repeat(20_000)}`)).status).toBe(400);
+    expect((await open("https://example.com", {})).status).toBe(401);
+    expect((await open("https://example.com", { ...signedIn(), origin: "http://evil.example" })).status).toBe(403);
+    expect(opened).toEqual(["https://github.com/santosch/localapp/issues?q=a,b&x=1"]);
+    // It couldn't: the window opens the link itself.
+    canOpen = false;
+    expect((await open("https://example.com")).status).toBe(502);
+    canOpen = true;
   });
 
   it("takes changes only from the app's own pages, and only requests to this machine by name", async () => {
